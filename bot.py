@@ -1,9 +1,23 @@
 import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 import yt_dlp
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 TOKEN = "9134866972:AAEUP3RlwgLMM3HfMLOE21-hy2rKle1jRQc"
+
+# خادم ويب بسيط لفتح منفذ (Port) لمنصة Render
+class HealthCheckHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running!")
+
+def run_web_server():
+    port = int(os.environ.get("PORT", 8080))
+    server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
+    server.serve_forever()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أهلاً بك! أرسل لي رابط فيديو من يوتيوب وسأقوم بتحويله إلى ملف صوتي MP3.")
@@ -46,6 +60,9 @@ async def download_mp3(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await status_msg.edit_text(f"حدث خطأ أثناء التحميل:\n{str(e)}")
 
 def main():
+    # تشغيل خادم الويب في خيط منفصل
+    threading.Thread(target=run_web_server, daemon=True).start()
+    
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, download_mp3))
